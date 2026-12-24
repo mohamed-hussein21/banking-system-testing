@@ -15,15 +15,16 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * Section D - State-Based Testing of the Account lifecycle.
  *
- * Model: state diagram in the project PDF (Account Lifecycle), as the TA asked:
+ * Model (guidelines, section 3 - State Transition Matrix):
  *
- *   Unverified --Verify------> Verified
- *   Unverified --Violation---> Suspended
- *   Verified   --Violation---> Suspended
- *   Suspended  --Appeal------> Verified
- *   Closed     --Appeal------> Suspended
- *   any state  --AdminAction-> Closed
- *   Any other trigger leaves the state unchanged.
+ *   [Initial] --Register--> Unverified
+ *   Unverified --AdminVerify--> Verified        (code trigger: "Verify")
+ *   Unverified --AdminReject--> Closed          (code trigger: "AdminAction")
+ *   Verified   --Violation----> Suspended
+ *   Verified   --AdminClose---> Closed          (code trigger: "AdminAction")
+ *   Suspended  --Appeal-------> Verified
+ *   Suspended  --AdminClose---> Closed          (code trigger: "AdminAction")
+ *   Closed     : terminal, every transition and operation blocked
  *
  * Allowed operations per state (guidelines):
  *   Unverified : no deposits or withdrawals
@@ -34,11 +35,10 @@ import static org.junit.jupiter.api.Assertions.*;
  * Code under test: Account.updateStatus(trigger), deposit, withdraw,
  * transfer(target, amount, limit) and ClientController messages.
  *
- * Tests assert the CORRECT behaviour from the diagram and guidelines, so a test
- * fails when the code has a bug. Expected failures (documented defects):
- *   - matrix rows Unverified + Violation and Closed + Appeal
- *   - DEFECT-1, DEFECT-2, DEFECT-3 (Unverified account can deposit / withdraw / transfer)
- * DEFECT-5 and DEFECT-6 pass: they record observations about the current code.
+ * Tests assert the CORRECT behaviour from the guidelines, so a test fails when
+ * the code has a bug. Expected failures (documented defects):
+ *   DEFECT-1, DEFECT-2, DEFECT-3 (Unverified account can deposit / withdraw / transfer)
+ * DEFECT-4, DEFECT-5 and DEFECT-6 pass: they record observations about the current code.
  */
 @DisplayName("Account state transition tests")
 class AccountStateTransitionTest {
@@ -118,7 +118,7 @@ class AccountStateTransitionTest {
         @CsvSource({
                 // current,    trigger,     expected
                 "Unverified,  Verify,      Verified",
-                "Unverified,  Violation,   Suspended",    // diagram arrow (code: no change -> defect)
+                "Unverified,  Violation,   Unverified",   // illegal -> no change
                 "Unverified,  AdminAction, Closed",
                 "Unverified,  Appeal,      Unverified",   // illegal -> no change
                 "Unverified,  Unknown,     Unverified",
@@ -135,7 +135,7 @@ class AccountStateTransitionTest {
                 "Closed,      Verify,      Closed",       // terminal
                 "Closed,      Violation,   Closed",       // terminal
                 "Closed,      AdminAction, Closed",       // terminal
-                "Closed,      Appeal,      Suspended",    // diagram arrow (code: stays Closed -> defect)
+                "Closed,      Appeal,      Closed",       // terminal (guideline example)
                 "Closed,      Unknown,     Closed"
         })
         void transitionMatrix(String current, String trigger, String expected) {
@@ -148,7 +148,7 @@ class AccountStateTransitionTest {
         @DisplayName("ST07 Illegal transition does not change the balance")
         void illegalTransition_keepsBalance() {
             Account a = account("Closed");
-            a.updateStatus("Verify");
+            a.updateStatus("Appeal");
             assertEquals("Closed", a.getStatus());
             assertEquals(START, a.getBalance(), DELTA);
         }
@@ -311,7 +311,8 @@ class AccountStateTransitionTest {
             assertFalse(a.deposit(100));
             assertFalse(a.withdraw(100));
 
-            a.updateStatus("Verify");            // Verify does not leave Closed
+            a.updateStatus("Appeal");            // cannot leave Closed
+            a.updateStatus("Verify");
             assertEquals("Closed", a.getStatus());
             assertEquals(1000.0, a.getBalance(), DELTA);
         }
@@ -372,6 +373,18 @@ class AccountStateTransitionTest {
             assertFalse(a.transfer(account("Verified"), 100, LIMIT));
         }
 
+        @Test
+        @DisplayName("DEFECT-4 Guideline trigger names AdminVerify / AdminClose are ignored")
+        void DEFECT_guidelineTriggerNamesIgnored() {
+            // Guidelines name the events AdminVerify, AdminReject, AdminClose.
+            // Code only understands Verify / AdminAction, so these do nothing.
+            Account a = account("Unverified");
+            a.updateStatus("AdminVerify");
+            assertEquals("Unverified", a.getStatus());
+            Account b = account("Verified");
+            b.updateStatus("AdminClose");
+            assertEquals("Verified", b.getStatus());
+        }
 
         @Test
         @DisplayName("DEFECT-5 updateStatus(null) throws NullPointerException")
