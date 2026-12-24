@@ -41,6 +41,10 @@ import static org.junit.jupiter.api.Assertions.*;
  * No GUI files are provided, so the dashboard is built here with Swing (no extra
  * dependency) and wired to the real ClientController -> AccountService -> Account.
  * JButton.doClick() plays the role of Selenium's click().
+ *
+ * Tests assert the CORRECT behaviour, so a bug makes a test fail.
+ * Expected failures (documented defects): DEFECT-UI-1, DEFECT-UI-2.
+ * DEFECT-UI-3 passes: it records an observation about the current messages.
  */
 @DisplayName("Client dashboard UI tests")
 class DashboardUiTest {
@@ -425,21 +429,23 @@ class DashboardUiTest {
     class Defects {
 
         @Test
-        @DisplayName("DEFECT-UI-1 Transfer limit message shows '$1000.0' not '$1,000.00'")
+        @DisplayName("DEFECT-UI-1 Transfer limit message must end with '($1,000.00)'")
         void DEFECT_limitMessageFormat() {
             // Guidelines: 'Transfer failed: Check status, balance, or transfer limit ($1,000.00)'
             account.deposit(5000);
             enter("1500");
             dashboard.targetAccountField.setText("ACC-2002");
             dashboard.transferButton.doClick();
-            assertEquals("Transfer failed: Check status, balance, or transfer limit ($1000.0)",
+            // Current code prints "($1000.0)" -> this test fails.
+            assertEquals("Transfer failed: Check status, balance, or transfer limit ($1,000.00)",
                     dashboard.notificationLabel.getText());
         }
 
         @Test
-        @DisplayName("DEFECT-UI-2 Daily limit not enforced: two $600 transfers on the same day both succeed")
+        @DisplayName("DEFECT-UI-2 Daily limit: second $600 transfer on the same day must fail")
         void DEFECT_dailyLimitNotEnforced() {
-            // Guidelines: $1,000 per transaction AND per day. Second transfer should fail.
+            // Guidelines: $1,000 per transaction AND per day. Second transfer must fail.
+            // Current code has no per-day total, so it succeeds -> this test fails.
             account.deposit(5000);
             dashboard.targetAccountField.setText("ACC-2002");
             enter("600");
@@ -447,7 +453,8 @@ class DashboardUiTest {
             assertEquals("Transfer successful", dashboard.notificationLabel.getText());
             enter("600");
             dashboard.transferButton.doClick();
-            assertEquals("Transfer successful", dashboard.notificationLabel.getText());
+            assertTrue(dashboard.notificationLabel.getText().startsWith("Transfer failed"),
+                    "second transfer exceeds the $1,000 daily limit");
         }
 
         @Test
