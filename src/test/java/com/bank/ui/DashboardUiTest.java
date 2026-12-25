@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * JButton.doClick() plays the role of Selenium's click().
  *
  * Tests assert the CORRECT behaviour, so a bug makes a test fail.
- * Expected failures (documented defects): DEFECT-UI-1, DEFECT-UI-2.
+ * Expected failures (documented defects): DEFECT-UI-1, DEFECT-UI-2, DEFECT-UI-4.
  * DEFECT-UI-3 passes: it records an observation about the current messages.
  */
 @DisplayName("Client dashboard UI tests")
@@ -353,6 +353,20 @@ class DashboardUiTest {
             // so the user cannot tell which problem happened.
             assertEquals("Deposit failed: Invalid amount or account closed",
                     controller.handleDeposit("ACC-1001", -5));
+        }
+
+        @Test
+        @DisplayName("DEFECT-UI-4 Amount 'NaN' must be rejected as non-numeric")
+        void DEFECT_nanAmountAccepted() {
+            // Guidelines: non-numeric input must show an inline error and not be submitted.
+            // Double.parseDouble accepts "NaN" and "NaN <= 0" is false, so the deposit
+            // goes through and the balance becomes NaN -> this test fails.
+            enter("NaN");
+            dashboard.depositButton.doClick();
+            assertAll(
+                    () -> assertEquals("Amount must be a number.", dashboard.amountErrorLabel.getText()),
+                    () -> assertTrue(dashboard.notificationLabel.getText().isBlank(), "must not be submitted"),
+                    () -> assertEquals("1000.00", dashboard.balanceLabel.getText()));
         }
     }
 }
