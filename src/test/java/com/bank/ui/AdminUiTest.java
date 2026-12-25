@@ -199,11 +199,11 @@ class AdminUiTest {
     @DisplayName("3. Real-time refresh")
     class RealTimeRefresh {
 
-        private DashboardUiTest.ClientDashboard client;
+        private ClientDashboard client;
 
         @BeforeEach
         void openClientDashboard() {
-            client = new DashboardUiTest.ClientDashboard("Ahmed Ali", ahmed, new ClientController(service));
+            client = new ClientDashboard("Ahmed Ali", ahmed, new ClientController(service));
             admin.setStatusChangeListener(client::refresh);
         }
 
